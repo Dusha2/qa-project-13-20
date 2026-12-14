@@ -36,26 +36,26 @@ test.describe("API тести: модуль /pet (Swagger Petstore)", () => {
     expect(updatedPet.name).toBe("QA-Student-Cat-Updated");
 
     // 4. DELETE
-    // const deleteResponse = await request.delete(`/v2/pet/${petId}`);
-    // expect(deleteResponse.status()).toBe(200);
+    const deleteResponse = await request.delete(`/v2/pet/${petId}`);
+    expect(deleteResponse.status()).toBe(200);
 
     // 5. VERIFY DELETED (GET 404)
-//     const verifyDelete = await request.get(`/v2/pet/${petId}`);
-//     expect(verifyDelete.status()).toBe(404);
-//   });
+    const verifyDelete = await request.get(`/v2/pet/${petId}`);
+    expect(verifyDelete.status()).toBe(404);
+  });
 
-//   test("Пошук улюбленців за статусом та негативна перевірка 404", async ({
-//     request,
-//   }) => {
-//     const listResponse = await request.get(
-//       "/v2/pet/findByStatus?status=available",
-//     );
-//     expect(listResponse.status()).toBe(200);
-//     const pets = await listResponse.json();
-//     expect(Array.isArray(pets)).toBeTruthy();
-//     expect(pets.length).toBeGreaterThan(0);
+  test("Пошук улюбленців за статусом та негативна перевірка 404", async ({
+    request,
+  }) => {
+    const listResponse = await request.get(
+      "/v2/pet/findByStatus?status=available",
+    );
+    expect(listResponse.status()).toBe(200);
+    const pets = await listResponse.json();
+    expect(Array.isArray(pets)).toBeTruthy();
+    expect(pets.length).toBeGreaterThan(0);
 
-//     const notFoundResponse = await request.get("/v2/pet/987654321987");
-//     expect(notFoundResponse.status()).toBe(404);
+    const notFoundResponse = await request.get("/v2/pet/987654321987");
+    expect(notFoundResponse.status()).toBe(404);
   });
 });
