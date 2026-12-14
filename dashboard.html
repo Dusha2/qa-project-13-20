@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="uk">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Фінальний QA-дашборд — ПЗ 13–20 (Душин Роман)</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2.2.0"></script>
+    <style>
+        * {
+            box-sizing: border-box;
+            font-family: 'Segoe UI', system-ui, sans-serif;
+        }
+
+        body {
+            margin: 0;
+            padding: 24px;
+            background: #f1f5f9;
+            color: #0f172a;
+        }
+
+        .header {
+            text-align: center;
+            margin-bottom: 20px;
+        }
+
+        .header h1 {
+            margin: 0 0 6px;
+            font-size: 22px;
+            color: #1e293b;
+        }
+
+        .header p {
+            margin: 0;
+            font-size: 13px;
+            color: #64748b;
+        }
+
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 20px;
+            max-width: 1280px;
+            margin: 0 auto;
+        }
+
+        .card {
+            background: #ffffff;
+            border-radius: 12px;
+            padding: 18px 20px;
+            box-shadow: 0 2px 8px rgba(15, 23, 42, 0.08);
+            border: 1px solid #e2e8f0;
+        }
+
+        .card h2 {
+            margin: 0 0 12px;
+            font-size: 15px;
+            color: #1e293b;
+            border-bottom: 1px solid #f1f5f9;
+            padding-bottom: 8px;
+        }
+
+        .chart-box {
+            position: relative;
+            height: 260px;
+        }
+
+        .kpi-row {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 10px;
+            margin-bottom: 12px;
+        }
+
+        .kpi {
+            background: #f8fafc;
+            border: 1px solid #e2e8f0;
+            border-radius: 8px;
+            padding: 10px;
+            text-align: center;
+        }
+
+        .kpi .val {
+            font-size: 20px;
+            font-weight: 700;
+            color: #0f172a;
+        }
+
+        .kpi .val.ok {
+            color: #16a34a;
+        }
+
+        .kpi .val.warn {
+            color: #dc2626;
+        }
+
+        .kpi .lbl {
+            font-size: 11px;
+            color: #64748b;
+            margin-top: 2px;
+        }
+
+        .chart-box-sm {
+            position: relative;
+            height: 185px;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="header">
+        <h1>Зведений QA-дашборд результатів тестування (ПЗ 13–20)</h1>
+        <p>Об'єкти: AcademyBugs (Frontend UI) + Swagger Petstore v2 (Backend API &amp; Artillery Load Testing) |
+            Виконав: Душин Роман, ІПЗ-4.01</p>
+    </div>
+
+    <div class="grid">
+        <div class="card">
+            <h2>1. Статус автоматизованого тестування (Playwright CI/CD)</h2>
+            <div class="chart-box">
+                <canvas id="chartAuto"></canvas>
+            </div>
+        </div>
+        <div class="card">
+            <h2>2. Розподіл виявлених дефектів за критичністю та модулями</h2>
+            <div class="chart-box">
+                <canvas id="chartBugs"></canvas>
+            </div>
+        </div>
+        <div class="card">
+            <h2>3. Деградація часу відгуку API під навантаженням (5 RPS vs 50 RPS)</h2>
+            <div class="chart-box">
+                <canvas id="chartPerf"></canvas>
+            </div>
+        </div>
+        <div class="card">
+            <h2>4. Надійність сервера під стрес-навантаженням (50 RPS / 1000 запитів)</h2>
+            <div class="kpi-row">
+                <div class="kpi">
+                    <div class="val ok">100%</div>
+                    <div class="lbl">HTTP 200 OK (1000/1000)</div>
+                </div>
+                <div class="kpi">
+                    <div class="val">50 req/s</div>
+                    <div class="lbl">Фактична пропускна здатність</div>
+                </div>
+                <div class="kpi">
+                    <div class="val warn">599 мс</div>
+                    <div class="lbl">Пік Max (SLA &le; 500 мс)</div>
+                </div>
+            </div>
+            <div class="chart-box-sm">
+                <canvas id="chartReliability"></canvas>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        Chart.register(ChartDataLabels);
+        const slaLinePlugin = {
+            id: 'slaLine',
+            afterDatasetsDraw(chart) {
+                const { ctx, chartArea: { left, right }, scales: { y } } = chart;
+                const yPos = y.getPixelForValue(500);
+                ctx.save();
+                ctx.beginPath();
+                ctx.setLineDash([6, 4]);
+                ctx.lineWidth = 2;
+                ctx.strokeStyle = '#dc2626';
+                ctx.moveTo(left, yPos);
+                ctx.lineTo(right, yPos);
+                ctx.stroke();
+                ctx.fillStyle = '#dc2626';
+                ctx.font = 'bold 11px Segoe UI';
+                ctx.fillText('Поріг SLA (500 мс)', left + 8, yPos - 6);
+                ctx.restore();
+            }
+        };
+
+        new Chart(document.getElementById('chartAuto'), {
+            type: 'doughnut',
+            data: {
+                labels: ['UI Passed (4)', 'API Passed (4)', 'Failed (0)', 'Skipped (0)'],
+                datasets: [{
+                    data: [4, 4, 0, 0],
+                    backgroundColor: ['#16a34a', '#0ea5e9', '#ef4444', '#94a3b8'],
+                    borderWidth: 2
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: { position: 'right' },
+                    datalabels: {
+                        color: '#fff',
+                        font: { weight: 'bold', size: 13 },
+                        formatter: (v) => v > 0 ? v : ''
+                    }
+                }
+            }
+        });
+
+        new Chart(document.getElementById('chartBugs'), {
+            type: 'bar',
+            data: {
+                labels: ['Critical', 'Major', 'Minor'],
+                datasets: [
+                    {
+                        label: 'UI Frontend (AcademyBugs)',
+                        data: [2, 1, 1],
+                        backgroundColor: '#ef4444',
+                        borderRadius: 6
+                    },
+                    {
+                        label: 'Backend API (Swagger Petstore)',
+                        data: [0, 1, 1],
+                        backgroundColor: '#f59e0b',
+                        borderRadius: 6
+                    }
+                ]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                scales: {
+                    y: { beginAtZero: true, ticks: { stepSize: 1 }, max: 3, title: { display: true, text: 'Кількість дефектів' } }
+                },
+                plugins: {
+                    legend: { position: 'top' },
+                    datalabels: { anchor: 'end', align: 'top', font: { weight: 'bold' }, color: '#334155' }
+                }
+            }
+        });
+
+        new Chart(document.getElementById('chartPerf'), {
+            type: 'bar',
+            data: {
+                labels: ['min', 'median', 'mean', 'p95', 'max'],
+                datasets: [
+                    {
+                        label: 'Warm-up (5 RPS)',
+                        data: [134, 138.4, 139.7, 149.9, 160],
+                        backgroundColor: '#93c5fd',
+                        borderRadius: 5
+                    },
+                    {
+                        label: 'Stress (50 RPS)',
+                        data: [97, 135.7, 140.5, 156, 599],
+                        backgroundColor: ['#3b82f6', '#3b82f6', '#3b82f6', '#f97316', '#dc2626'],
+                        borderRadius: 5
+                    }
+                ]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                scales: {
+                    y: { beginAtZero: true, max: 680, title: { display: true, text: 'Час відгуку (мс)' } },
+                    x: { title: { display: true, text: 'Метрика http.response_time' } }
+                },
+                plugins: {
+                    legend: { position: 'top' },
+                    datalabels: { anchor: 'end', align: 'top', font: { weight: 'bold', size: 11 }, color: '#1e293b' }
+                }
+            },
+            plugins: [slaLinePlugin]
+        });
+
+        new Chart(document.getElementById('chartReliability'), {
+            type: 'pie',
+            data: {
+                labels: ['Успішні (HTTP 200 OK): 1000', 'Таймаути / Помилки (ETIMEDOUT): 0'],
+                datasets: [{
+                    data: [1000, 0],
+                    backgroundColor: ['#22c55e', '#ef4444'],
+                    borderWidth: 2
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: { position: 'right' },
+                    datalabels: {
+                        color: '#fff',
+                        font: { weight: 'bold', size: 13 },
+                        formatter: (v) => v > 0 ? '100%' : ''
+                    }
+                }
+            }
+        });
+    </script>
+</body>
+
+</html>
